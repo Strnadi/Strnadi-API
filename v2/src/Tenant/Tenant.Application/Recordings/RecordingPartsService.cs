@@ -43,8 +43,13 @@ public class RecordingPartsService(
 
     public async Task<ClassificationResult?> GetAnalysisAsync(int partId, CancellationToken cancellationToken)
     {
-        await GetVisiblePartAsync(partId, cancellationToken);
-        return (await recordingParts.GetAnalysisAsync(partId, cancellationToken))?.ReadResult();
+        var part = await GetVisiblePartAsync(partId, cancellationToken);
+        var result = (await recordingParts.GetAnalysisAsync(partId, cancellationToken))?.ReadResult();
+        if (result?.Duration is not double duration || part.StartDate is not DateTime start || part.RecordingId is not int recordingId)
+            return result;
+
+        var reviews = await recordingParts.GetConfirmedIntervalsAsync(recordingId, start, start.AddSeconds(duration), cancellationToken);
+        return result with { AdminReviews = ReviewedDialectComparison.Compare(start, result, reviews) };
     }
 
     private async Task<RecordingPart> GetVisiblePartAsync(int partId, CancellationToken cancellationToken)

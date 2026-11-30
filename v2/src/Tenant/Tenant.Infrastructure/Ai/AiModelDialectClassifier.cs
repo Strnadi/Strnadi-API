@@ -17,6 +17,12 @@ public class AiModelDialectClassifier(HttpClient httpClient, IClassificationSett
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<ClassificationResult>(cancellationToken)
             ?? throw new InvalidDataException("Missing classifier response.");
+        Validate(result);
+        return result;
+    }
+
+    internal static void Validate(ClassificationResult result)
+    {
         if (result.Segments is null || result.Duration is double duration && (!double.IsFinite(duration) || duration < 0) ||
             result.Segments.Any(s => s?.Interval is not [var start, var end] || start < 0 || end <= start ||
                 !double.IsFinite(start) || !double.IsFinite(end) || end > result.Duration + 0.0001))
@@ -25,7 +31,6 @@ public class AiModelDialectClassifier(HttpClient httpClient, IClassificationSett
             result.RepresentantId >= result.Segments.Length || result.Segments.Any(s =>
                 s.Confidence is not double confidence || !IsProbability(confidence) || s.FullPredictions is null || s.FullPredictions.Values.Any(p => !IsProbability(p)))))
             throw new InvalidDataException("Invalid ONNX representative or probability.");
-        return result;
     }
 
     private static bool IsProbability(double value) => double.IsFinite(value) && value is >= 0 and <= 1;

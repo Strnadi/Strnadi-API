@@ -21,6 +21,15 @@ public class RecordingPartsRepository(TenantDbContext db) : IRecordingPartsRepos
     public Task<RecordingPartAnalysis?> GetAnalysisAsync(int partId, CancellationToken cancellationToken) =>
         db.RecordingPartAnalyses.AsNoTracking().SingleOrDefaultAsync(a => a.RecordingPartId == partId, cancellationToken);
 
+    public Task<Tenant.Domain.Services.ConfirmedInterval[]> GetConfirmedIntervalsAsync(int recordingId, DateTime start,
+        DateTime end, CancellationToken cancellationToken) =>
+        db.FilteredRecordingParts.AsNoTracking()
+            .Where(f => f.RecordingId == recordingId && f.DetectedDialect != null && f.DetectedDialect.ConfirmedDialect != null
+                && f.StartDate < end && (f.EndDate > start || f.StartDate == f.EndDate && f.StartDate >= start))
+            .OrderBy(f => f.StartDate).ThenBy(f => f.Id)
+            .Select(f => new Tenant.Domain.Services.ConfirmedInterval(f.Id, f.StartDate, f.EndDate,
+                f.DetectedDialect!.ConfirmedDialect!.DialectCode)).ToArrayAsync(cancellationToken);
+
     public async Task SaveClassificationAsync(RecordingPart part, Tenant.Domain.Services.ClassificationResult result, CancellationToken cancellationToken)
     {
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);

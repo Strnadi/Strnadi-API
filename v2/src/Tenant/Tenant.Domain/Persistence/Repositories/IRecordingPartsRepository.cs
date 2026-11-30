@@ -11,5 +11,8 @@ public interface IRecordingPartsRepository
     Task<RecordingPartAnalysis?> GetAnalysisAsync(int partId, CancellationToken cancellationToken);
     Task SaveClassificationAsync(RecordingPart part, Tenant.Domain.Services.ClassificationResult result, CancellationToken cancellationToken);
 
+    Task<Tenant.Domain.Services.ConfirmedInterval[]> GetConfirmedIntervalsAsync(int recordingId, DateTime start,
+        DateTime end, CancellationToken cancellationToken);
+
     void Add(RecordingPart recordingPart);
 }

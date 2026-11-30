@@ -23,11 +23,20 @@ if (args.FirstOrDefault() == "backfill-classifications")
     // Never start background workers or the HTTP listener in maintenance mode.
     var options = args.Skip(1).ToList();
     var apply = options.Remove("--apply");
+    var refresh = options.Remove("--refresh");
+    string? resultsDirectory = null;
+    var dirIndex = options.IndexOf("--from-results");
+    if (dirIndex >= 0 && dirIndex + 1 < options.Count)
+    {
+        resultsDirectory = Path.GetFullPath(options[dirIndex + 1]);
+        if (!Directory.Exists(resultsDirectory)) throw new DirectoryNotFoundException(resultsDirectory);
+        options.RemoveRange(dirIndex, 2);
+    }
     int? partId = null;
     if (options.Count == 2 && options[0] == "--part" && int.TryParse(options[1], out int id) && id > 0)
         partId = id;
     else if (options.Count != 0)
-        throw new ArgumentException("Usage: backfill-classifications [--apply] [--part ID]");
+        throw new ArgumentException("Usage: backfill-classifications [--apply] [--refresh] [--from-results DIRECTORY] [--part ID]");
     var maintenance = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
     {
         Args = [], ContentRootPath = AppContext.BaseDirectory
@@ -40,7 +49,7 @@ if (args.FirstOrDefault() == "backfill-classifications")
     Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
     await using var scope = host.Services.CreateAsyncScope();
     var command = ActivatorUtilities.CreateInstance<Tenant.Infrastructure.Ai.ClassificationBackfill>(scope.ServiceProvider);
-    Environment.ExitCode = await command.RunAsync(apply, partId, stop.Token);
+    Environment.ExitCode = await command.RunAsync(apply, partId, refresh, resultsDirectory, stop.Token);
     return;
 }
 

@@ -57,16 +57,23 @@ docker exec strnadi-api-preprod-api-1 dotnet Tenant.Api.dll backfill-classificat
 docker exec strnadi-api-preprod-api-1 dotnet Tenant.Api.dll backfill-classifications --apply
 ```
 
-The selection covers non-deleted recordings. Every filtered part must be in state 1 (awaiting review)
-or 6 (AI only), and every confirmed dialect ID must be null. A recording with no filtered parts also
-qualifies. A manual decision, an inconclusive review, or an unknown state excludes the entire recording.
-Eligibility is checked again after inference. Already stored ONNX results are skipped, including
-empty detections. Failures are logged by part ID and set a nonzero exit status. Repeating the command
-resumes from remaining parts.
+The selection covers every part whose parent recording is visible, including parts with
+admin-confirmed dialects. The default skips existing model results. Pass `--refresh` to
+re-evaluate them too. To apply a staged run, add `--from-results DIRECTORY`. The loader
+requires one `{partId}.json` per readable part containing `id`, the SHA-256 of the input
+audio as `sha256`, and the classifier response as `analysis`. It validates the ID, audio
+hash and ONNX response before writing the machine result. Failures are logged by part ID
+and set a nonzero exit status. Missing audio is counted separately.
 
-Backfill adds a detailed prediction alongside the historical review. The original filtered segments,
-user guesses and admin decisions keep their IDs and values. Historic probabilities, elements and
-embeddings cannot be reconstructed from the review table. Parts without readable audio remain
-available through their existing metadata. For legacy files recorded under
-`/app/recordings/{recordingId}/{recordingId}_{partId}[.normalized].wav`, Tenant first checks the
-matching path under `Storage:RootPath/Strnadi-rec`, then the recorded location.
+For legacy audio, the resolver uses the stored path or an exact recording-ID/part-ID
+filename in the configured recording directories. Normalized WAVs are preferred for
+fallback, followed by plain and original WAVs. The same resolver serves spectrograms.
+
+The part analysis endpoint also returns `adminReviews` for current confirmed intervals.
+A model song qualifies for comparison when at least half its duration overlaps the human
+interval. A matching dialect contributes only syllables wholly inside both intervals.
+A second human label overlapping a syllable makes that syllable ambiguous. Each result
+identifies the filtered part and model segment. Conflicts, insufficient overlap, absent
+detections and zero-duration annotations can be reviewed separately. Raw ONNX output
+is preserved alongside this view. The maintenance command only updates machine analysis
+and preserves existing review rows and the upload projection flag.

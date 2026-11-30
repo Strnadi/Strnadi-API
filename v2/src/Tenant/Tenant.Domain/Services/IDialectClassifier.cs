@@ -5,7 +5,11 @@ namespace Tenant.Domain.Services;
 /// <summary>Times are seconds from the beginning of the uploaded part. ONNX scores are probabilities in [0,1].</summary>
 public sealed record ClassificationResult(
     [property: JsonRequired] ClassificationSegment[] Segments, int? RepresentantId, double? Duration,
-    ClassificationModel? Model, ClassificationScan? Scan, ClassificationElement[]? Elements, ClassificationTags? Tags);
+    ClassificationModel? Model, ClassificationScan? Scan, ClassificationElement[]? Elements, ClassificationTags? Tags)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ReviewedPrediction[]? AdminReviews { get; init; }
+}
 
 public sealed record ClassificationModel(string[] Labels, string[] Outputs, string[]? Tags, double? FrameSeconds, int? EmbeddingSize);
 public sealed record ClassificationScan(int Windows, int Classified);
