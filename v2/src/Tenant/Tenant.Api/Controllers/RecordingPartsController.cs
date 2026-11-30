@@ -57,19 +57,16 @@ public class RecordingPartsController(RecordingPartsService recordingPartsServic
         return File(png, "image/png");
     }
 
-    /// <summary>Model output for this audio part. Offsets are in seconds relative to the part.
+    /// <summary>Public model output for this audio part. Offsets are in seconds relative to the part.
     /// A completed analysis can have zero segments. 204 means there is no stored model response.</summary>
-    [Authorize]
+    [AllowAnonymous]
     [HttpGet("part/{partId:int}/analysis")]
     [ProducesResponseType(typeof(Tenant.Domain.Services.ClassificationResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAnalysisAsync(int partId, CancellationToken cancellationToken)
     {
-        var result = await recordingPartsService.GetAnalysisAsync(partId, this.GetCallerId(),
-            this.HasPermission(Permissions.DownloadRecordings), cancellationToken);
+        var result = await recordingPartsService.GetAnalysisAsync(partId, cancellationToken);
         return result is null ? NoContent() : Ok(result);
     }
 
