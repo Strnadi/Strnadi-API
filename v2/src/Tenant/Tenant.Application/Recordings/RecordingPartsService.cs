@@ -12,6 +12,7 @@ public class RecordingPartsService(
     IRecordingPartsRepository recordingParts,
     IFileStorage fileStorage,
     IAudioNormalizer audioNormalizer,
+    ISpectrogramRenderer spectrogramRenderer,
     IClassificationQueue classificationQueue,
     IUnitOfWork unitOfWork,
     ILogger<RecordingPartsService> logger)
@@ -20,19 +21,37 @@ public class RecordingPartsService(
     {
         var part = await GetAccessiblePartAsync(partId, callerId, canDownloadOthers, cancellationToken);
 
+        return await ReadAudioAsync(part, cancellationToken);
+    }
+
+    public async Task<byte[]> GetSpectrogramAsync(int partId, Guid callerId, bool canDownloadOthers, CancellationToken cancellationToken)
+    {
+        var part = await GetVisiblePartAsync(partId, callerId, canDownloadOthers, cancellationToken);
+        var audio = await ReadAudioAsync(part, cancellationToken);
+        return await spectrogramRenderer.RenderPngAsync(audio, cancellationToken);
+    }
+
+    private async Task<byte[]> ReadAudioAsync(RecordingPart part, CancellationToken cancellationToken)
+    {
         var bytes = await RecordingPartAudio.ResolveAsync(part, fileStorage) is { } path
             ? await fileStorage.ReadAsync(path, cancellationToken)
             : null;
 
-        return bytes ?? throw new NotFoundException(nameof(RecordingPart), partId);
+        return bytes ?? throw new NotFoundException(nameof(RecordingPart), part.Id);
     }
 
     public async Task<ClassificationResult?> GetAnalysisAsync(int partId, Guid callerId, bool canDownloadOthers, CancellationToken cancellationToken)
     {
+        await GetVisiblePartAsync(partId, callerId, canDownloadOthers, cancellationToken);
+        return (await recordingParts.GetAnalysisAsync(partId, cancellationToken))?.ReadResult();
+    }
+
+    private async Task<RecordingPart> GetVisiblePartAsync(int partId, Guid callerId, bool canDownloadOthers, CancellationToken cancellationToken)
+    {
         var part = await GetAccessiblePartAsync(partId, callerId, canDownloadOthers, cancellationToken);
         if (part.Recording?.Deleted == true)
             throw new NotFoundException(nameof(RecordingPart), partId);
-        return (await recordingParts.GetAnalysisAsync(partId, cancellationToken))?.ReadResult();
+        return part;
     }
 
     private async Task<RecordingPart> GetAccessiblePartAsync(int partId, Guid callerId, bool canDownloadOthers, CancellationToken cancellationToken)

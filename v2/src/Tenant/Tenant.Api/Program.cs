@@ -212,7 +212,7 @@ app.MapGet("/v1/.well-known/capabilities", () => Results.Ok(new
     apiVersion = "1.0",
     features = new[]
     {
-        "recordings", "recording-parts", "recording-part-analysis", "recording-photos", "filtered-recordings",
+        "recordings", "recording-parts", "recording-part-analysis", "recording-part-spectrogram", "recording-photos", "filtered-recordings",
         "detected-dialects", "achievements", "articles", "article-categories", "devices",
         "map", "map-clusters", "notifications"
     }

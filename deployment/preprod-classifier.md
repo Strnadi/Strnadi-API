@@ -14,6 +14,17 @@ probabilities use the range 0–1. Missing optional outputs are null. A successf
 an empty segment array. HTTP 204 means a detailed response has yet to be stored, including historical
 parts for which only filtered intervals or human decisions exist.
 
+## Part spectrogram
+
+Clients can discover `recording-part-spectrogram` in the capabilities manifest and request
+`GET /v1/recordings/part/{partId}/spectrogram` with the same bearer token as the audio.
+The response body is an `image/png` (1800 × 360 pixels) covering the full part from left to right.
+The vertical scale is linear from 0 Hz at the bottom to 12 kHz at the top. There are no margins
+or embedded axes, so the mobile client can overlay relative segment times directly.
+The owner or a caller with `DownloadRecordings` may request it. A missing part, deleted recording
+or unavailable audio returns 404. The image is rendered from the WAV on request, including for
+historical parts with readable audio, independently of classifier results.
+
 ## Preprod rollout
 
 On the Strnadi host the locally built image `strnadi-bulk-classifier:9a1be79-accfb977-4686cc76`

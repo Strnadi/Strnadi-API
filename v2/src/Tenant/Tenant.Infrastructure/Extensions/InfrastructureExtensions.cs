@@ -62,6 +62,7 @@ public static class InfrastructureExtensions
             serviceCollection.AddHttpClient<IPushNotificationService, FirebaseNotificationService>();
 
             serviceCollection.AddSingleton<IClassificationSettings, ClassificationSettings>();
+            serviceCollection.AddSingleton<ISpectrogramRenderer, FFmpegSpectrogramRenderer>();
             serviceCollection.AddSingleton<IAudioNormalizer, FFmpegAudioNormalizer>();
             serviceCollection.AddHttpClient<IDialectClassifier, AiModelDialectClassifier>((sp, client) =>
             {
