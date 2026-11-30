@@ -1,0 +1,15 @@
+name: strnadi-preprod-classifier
+services:
+  preprod-classifier:
+    image: strnadi-bulk-classifier:9a1be79-accfb977-4686cc76
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      DETECTOR_PATH: /app/detector.onnx
+    networks: [preprod]
+    labels:
+      traefik.enable: "false"
+networks:
+  preprod:
+    external: true
+    name: strnadi-api-db-preprod

@@ -18,6 +18,32 @@ using Tenant.Infrastructure.Persistence;
 
 LoadEnvFile(Path.Combine(AppContext.BaseDirectory, ".env.development"));
 
+if (args.FirstOrDefault() == "backfill-classifications")
+{
+    // Never start background workers or the HTTP listener in maintenance mode.
+    var options = args.Skip(1).ToList();
+    var apply = options.Remove("--apply");
+    int? partId = null;
+    if (options.Count == 2 && options[0] == "--part" && int.TryParse(options[1], out int id) && id > 0)
+        partId = id;
+    else if (options.Count != 0)
+        throw new ArgumentException("Usage: backfill-classifications [--apply] [--part ID]");
+    var maintenance = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+    {
+        Args = [], ContentRootPath = AppContext.BaseDirectory
+    });
+    maintenance.Services.AddInfrastructure();
+    maintenance.Services.AddDbContext<TenantDbContext>((sp, options) =>
+        options.UseNpgsql(sp.GetRequiredService<IDatabaseSettings>().ConnectionString));
+    using var host = maintenance.Build();
+    using var stop = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
+    await using var scope = host.Services.CreateAsyncScope();
+    var command = ActivatorUtilities.CreateInstance<Tenant.Infrastructure.Ai.ClassificationBackfill>(scope.ServiceProvider);
+    Environment.ExitCode = await command.RunAsync(apply, partId, stop.Token);
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
@@ -38,6 +64,11 @@ builder.Services.AddApiVersioning(options =>
   });
 
 builder.Services.AddInfrastructure();
+// Classifying a long upload can exceed the short default service-discovery retry timeout.
+// The typed classifier client sets its own one-hour timeout and propagates cancellation.
+#pragma warning disable EXTEXP0001 // The installed resilience package marks per-client removal experimental.
+builder.Services.AddHttpClient(nameof(Tenant.Domain.Services.IDialectClassifier)).RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
 builder.Services.AddApplication();
 
 builder.Services.AddDbContext<TenantDbContext>((sp, options) =>
@@ -181,7 +212,7 @@ app.MapGet("/v1/.well-known/capabilities", () => Results.Ok(new
     apiVersion = "1.0",
     features = new[]
     {
-        "recordings", "recording-parts", "recording-photos", "filtered-recordings",
+        "recordings", "recording-parts", "recording-part-analysis", "recording-photos", "filtered-recordings",
         "detected-dialects", "achievements", "articles", "article-categories", "devices",
         "map", "map-clusters", "notifications"
     }

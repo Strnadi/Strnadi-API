@@ -45,6 +45,22 @@ public class RecordingPartsController(RecordingPartsService recordingPartsServic
         return File(bytes, "audio/wav", enableRangeProcessing: true);
     }
 
+    /// <summary>Model output for this audio part. Offsets are in seconds relative to the part.
+    /// A completed analysis can have zero segments. 204 means there is no stored model response.</summary>
+    [Authorize]
+    [HttpGet("part/{partId:int}/analysis")]
+    [ProducesResponseType(typeof(Tenant.Domain.Services.ClassificationResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAnalysisAsync(int partId, CancellationToken cancellationToken)
+    {
+        var result = await recordingPartsService.GetAnalysisAsync(partId, this.GetCallerId(),
+            this.HasPermission(Permissions.DownloadRecordings), cancellationToken);
+        return result is null ? NoContent() : Ok(result);
+    }
+
     /// <summary>Uploads a recording part's metadata; the audio follows separately.</summary>
     [Authorize]
     [HttpPost("part")]

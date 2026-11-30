@@ -629,6 +629,30 @@ namespace Tenant.Infrastructure.Persistence.Migrations
                     b.ToTable("recording_parts", (string)null);
                 });
 
+            modelBuilder.Entity("Tenant.Domain.Entities.RecordingPartAnalysis", b =>
+                {
+                    b.Property<int>("RecordingPartId")
+                        .HasColumnType("integer")
+                        .HasColumnName("recording_part_id");
+
+                    b.Property<bool>("HasModelMetadata")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_model_metadata");
+
+                    b.Property<bool>("Projected")
+                        .HasColumnType("boolean")
+                        .HasColumnName("projected");
+
+                    b.Property<string>("ResultJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("result");
+
+                    b.HasKey("RecordingPartId");
+
+                    b.ToTable("recording_part_analyses", (string)null);
+                });
+
             modelBuilder.Entity("Tenant.Domain.Entities.RecordingPhoto", b =>
                 {
                     b.Property<int>("Id")
@@ -805,6 +829,15 @@ namespace Tenant.Infrastructure.Persistence.Migrations
                         .HasConstraintName("recording_parts_recording_id_fkey");
 
                     b.Navigation("Recording");
+                });
+
+            modelBuilder.Entity("Tenant.Domain.Entities.RecordingPartAnalysis", b =>
+                {
+                    b.HasOne("Tenant.Domain.Entities.RecordingPart", null)
+                        .WithOne()
+                        .HasForeignKey("Tenant.Domain.Entities.RecordingPartAnalysis", "RecordingPartId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Tenant.Domain.Entities.RecordingPhoto", b =>

@@ -18,5 +18,44 @@ public class RecordingPartsRepository(TenantDbContext db) : IRecordingPartsRepos
         return query.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 
+    public Task<RecordingPartAnalysis?> GetAnalysisAsync(int partId, CancellationToken cancellationToken) =>
+        db.RecordingPartAnalyses.AsNoTracking().SingleOrDefaultAsync(a => a.RecordingPartId == partId, cancellationToken);
+
+    public async Task SaveClassificationAsync(RecordingPart part, Tenant.Domain.Services.ClassificationResult result, CancellationToken cancellationToken)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM recording_parts WHERE id={part.Id} FOR UPDATE", cancellationToken);
+        var analysis = await db.RecordingPartAnalyses.FindAsync([part.Id], cancellationToken);
+        if (analysis?.Projected == true) return;
+        if (analysis is null)
+        {
+            analysis = new RecordingPartAnalysis { RecordingPartId = part.Id };
+            db.RecordingPartAnalyses.Add(analysis);
+        }
+        if (analysis.HasModelMetadata) result = analysis.ReadResult();
+        analysis.SetResult(result);
+        analysis.Projected = true;
+        var codes = result.Segments.Select(s => s.Label).Where(s => s != null).Distinct().ToArray();
+        var dialectIds = await db.Dialects.Where(d => codes.Contains(d.DialectCode))
+            .ToDictionaryAsync(d => d.DialectCode, d => d.Id, cancellationToken);
+        for (int i = 0; i < result.Segments.Length; i++)
+        {
+            var segment = result.Segments[i];
+            var filtered = new FilteredRecordingPart
+            {
+                RecordingId = part.RecordingId!.Value,
+                StartDate = part.StartDate!.Value.AddSeconds(segment.Interval[0]),
+                EndDate = part.StartDate.Value.AddSeconds(segment.Interval[1]),
+                State = (short)Tenant.Domain.Enums.FilteredRecordingPartState.DetectedByAi,
+                RepresentantFlag = segment.IsRepresentant ?? (result.RepresentantId == i)
+            };
+            if (segment.Label is not null && dialectIds.TryGetValue(segment.Label, out int id))
+                filtered.DetectedDialect = new DetectedDialect { PredictedDialectId = id };
+            db.FilteredRecordingParts.Add(filtered);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+    }
+
     public void Add(RecordingPart recordingPart) => db.RecordingParts.Add(recordingPart);
 }
