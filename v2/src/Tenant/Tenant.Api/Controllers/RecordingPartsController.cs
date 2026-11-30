@@ -46,33 +46,27 @@ public class RecordingPartsController(RecordingPartsService recordingPartsServic
     }
 
     /// <summary>PNG spectrogram of the entire part. Time increases to the right and frequency
-    /// increases from 0 to 12 kHz upwards. Requires the same access as the part audio.</summary>
-    [Authorize]
+    /// increases from 0 to 12 kHz upwards. Publicly accessible without a token.</summary>
+    [AllowAnonymous]
     [HttpGet("part/{partId:int}/spectrogram")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "image/png")]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetSpectrogramAsync([FromRoute] int partId, CancellationToken cancellationToken)
     {
-        var png = await recordingPartsService.GetSpectrogramAsync(
-            partId, this.GetCallerId(), this.HasPermission(Permissions.DownloadRecordings), cancellationToken);
+        var png = await recordingPartsService.GetSpectrogramAsync(partId, cancellationToken);
         return File(png, "image/png");
     }
 
-    /// <summary>Model output for this audio part. Offsets are in seconds relative to the part.
+    /// <summary>Public model output for this audio part. Offsets are in seconds relative to the part.
     /// A completed analysis can have zero segments. 204 means there is no stored model response.</summary>
-    [Authorize]
+    [AllowAnonymous]
     [HttpGet("part/{partId:int}/analysis")]
     [ProducesResponseType(typeof(Tenant.Domain.Services.ClassificationResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAnalysisAsync(int partId, CancellationToken cancellationToken)
     {
-        var result = await recordingPartsService.GetAnalysisAsync(partId, this.GetCallerId(),
-            this.HasPermission(Permissions.DownloadRecordings), cancellationToken);
+        var result = await recordingPartsService.GetAnalysisAsync(partId, cancellationToken);
         return result is null ? NoContent() : Ok(result);
     }
 

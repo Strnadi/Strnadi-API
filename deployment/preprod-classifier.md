@@ -1,8 +1,7 @@
 # Tenant preprod classification
 
 The mobile client can discover `recording-part-analysis` in `/v1/.well-known/capabilities` and request
-`GET /v1/recordings/part/{partId}/analysis` with its bearer token. The recording owner and callers with
-`DownloadRecordings` can read the analysis. The response uses offsets in seconds relative to this audio
+`GET /v1/recordings/part/{partId}/analysis` anonymously. A missing part or a deleted parent recording returns 404. The response uses offsets in seconds relative to this audio
 part. Existing filtered-part endpoints continue to return absolute timestamps and the dialect used by older clients.
 
 A 200 response contains `segments` in classifier order. `representantId` indexes that array, with -1 for
@@ -17,11 +16,11 @@ parts for which only filtered intervals or human decisions exist.
 ## Part spectrogram
 
 Clients can discover `recording-part-spectrogram` in the capabilities manifest and request
-`GET /v1/recordings/part/{partId}/spectrogram` with the same bearer token as the audio.
+`GET /v1/recordings/part/{partId}/spectrogram` anonymously.
 The response body is an `image/png` (1800 × 360 pixels) covering the full part from left to right.
 The vertical scale is linear from 0 Hz at the bottom to 12 kHz at the top. There are no margins
 or embedded axes, so the mobile client can overlay relative segment times directly.
-The owner or a caller with `DownloadRecordings` may request it. A missing part, deleted recording
+A missing part, deleted recording
 or unavailable audio returns 404. The image is rendered from the WAV on request, including for
 historical parts with readable audio, independently of classifier results.
 
@@ -44,7 +43,7 @@ separate container on `strnadi-api-db-preprod`. It publishes no host port.
 3. Promote this change through the Tenant preprod deployment for `rewrite`. Its EF bundle adds
    `recording_part_analyses`, keyed by the original part ID. Existing review rows, IDs and file paths
    are preserved. New uploads store the model response and the legacy filtered segments in one transaction.
-4. Classify a short preprod upload. Check the detail endpoint as its owner and verify the filtered
+4. Classify a short preprod upload. Check the detail endpoint without a token and verify the filtered
    segment timestamps and dialect through the existing endpoint.
 
 ## Historical parts

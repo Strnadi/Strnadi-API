@@ -24,9 +24,10 @@ public class RecordingPartsService(
         return await ReadAudioAsync(part, cancellationToken);
     }
 
-    public async Task<byte[]> GetSpectrogramAsync(int partId, Guid callerId, bool canDownloadOthers, CancellationToken cancellationToken)
+    public async Task<byte[]> GetSpectrogramAsync(int partId, CancellationToken cancellationToken)
     {
-        var part = await GetVisiblePartAsync(partId, callerId, canDownloadOthers, cancellationToken);
+        var part = await GetVisiblePartAsync(partId, cancellationToken);
+
         var audio = await ReadAudioAsync(part, cancellationToken);
         return await spectrogramRenderer.RenderPngAsync(audio, cancellationToken);
     }
@@ -40,16 +41,16 @@ public class RecordingPartsService(
         return bytes ?? throw new NotFoundException(nameof(RecordingPart), part.Id);
     }
 
-    public async Task<ClassificationResult?> GetAnalysisAsync(int partId, Guid callerId, bool canDownloadOthers, CancellationToken cancellationToken)
+    public async Task<ClassificationResult?> GetAnalysisAsync(int partId, CancellationToken cancellationToken)
     {
-        await GetVisiblePartAsync(partId, callerId, canDownloadOthers, cancellationToken);
+        await GetVisiblePartAsync(partId, cancellationToken);
         return (await recordingParts.GetAnalysisAsync(partId, cancellationToken))?.ReadResult();
     }
 
-    private async Task<RecordingPart> GetVisiblePartAsync(int partId, Guid callerId, bool canDownloadOthers, CancellationToken cancellationToken)
+    private async Task<RecordingPart> GetVisiblePartAsync(int partId, CancellationToken cancellationToken)
     {
-        var part = await GetAccessiblePartAsync(partId, callerId, canDownloadOthers, cancellationToken);
-        if (part.Recording?.Deleted == true)
+        var part = await recordingParts.GetByIdAsync(partId, includeRecording: true, cancellationToken);
+        if (part?.Recording is null || part.Recording.Deleted == true)
             throw new NotFoundException(nameof(RecordingPart), partId);
         return part;
     }
