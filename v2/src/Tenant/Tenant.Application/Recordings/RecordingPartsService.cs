@@ -24,9 +24,12 @@ public class RecordingPartsService(
         return await ReadAudioAsync(part, cancellationToken);
     }
 
-    public async Task<byte[]> GetSpectrogramAsync(int partId, Guid callerId, bool canDownloadOthers, CancellationToken cancellationToken)
+    public async Task<byte[]> GetSpectrogramAsync(int partId, CancellationToken cancellationToken)
     {
-        var part = await GetVisiblePartAsync(partId, callerId, canDownloadOthers, cancellationToken);
+        var part = await recordingParts.GetByIdAsync(partId, includeRecording: true, cancellationToken);
+        if (part?.Recording is null || part.Recording.Deleted == true)
+            throw new NotFoundException(nameof(RecordingPart), partId);
+
         var audio = await ReadAudioAsync(part, cancellationToken);
         return await spectrogramRenderer.RenderPngAsync(audio, cancellationToken);
     }
