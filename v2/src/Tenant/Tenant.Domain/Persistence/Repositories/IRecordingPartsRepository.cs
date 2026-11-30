@@ -8,5 +8,8 @@ public interface IRecordingPartsRepository
 
     Task<RecordingPart?> GetByIdAsync(int id, bool includeRecording, CancellationToken cancellationToken = default);
 
+    Task<RecordingPartAnalysis?> GetAnalysisAsync(int partId, CancellationToken cancellationToken);
+    Task SaveClassificationAsync(RecordingPart part, Tenant.Domain.Services.ClassificationResult result, CancellationToken cancellationToken);
+
     void Add(RecordingPart recordingPart);
 }

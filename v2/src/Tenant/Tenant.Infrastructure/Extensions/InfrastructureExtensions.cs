@@ -62,9 +62,13 @@ public static class InfrastructureExtensions
             serviceCollection.AddHttpClient<IPushNotificationService, FirebaseNotificationService>();
 
             serviceCollection.AddSingleton<IClassificationSettings, ClassificationSettings>();
+            serviceCollection.AddSingleton<ISpectrogramRenderer, FFmpegSpectrogramRenderer>();
             serviceCollection.AddSingleton<IAudioNormalizer, FFmpegAudioNormalizer>();
             serviceCollection.AddHttpClient<IDialectClassifier, AiModelDialectClassifier>((sp, client) =>
-                client.BaseAddress = new Uri(sp.GetRequiredService<IClassificationSettings>().BaseUrl));
+            {
+                client.BaseAddress = new Uri(sp.GetRequiredService<IClassificationSettings>().BaseUrl.TrimEnd('/') + "/");
+                client.Timeout = TimeSpan.FromHours(1);
+            });
 
             serviceCollection.AddSingleton<ClassificationQueue>();
             serviceCollection.AddSingleton<IClassificationQueue>(sp => sp.GetRequiredService<ClassificationQueue>());

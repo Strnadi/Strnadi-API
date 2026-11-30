@@ -59,6 +59,8 @@ public partial class TenantDbContext(DbContextOptions<TenantDbContext> options, 
 
     public virtual DbSet<Recording> Recordings { get; set; }
 
+    public DbSet<RecordingPartAnalysis> RecordingPartAnalyses => Set<RecordingPartAnalysis>();
+
     public virtual DbSet<RecordingPart> RecordingParts { get; set; }
 
     public virtual DbSet<RecordingPhoto> RecordingPhotos { get; set; }
@@ -404,6 +406,18 @@ public partial class TenantDbContext(DbContextOptions<TenantDbContext> options, 
                 .HasForeignKey(e => e.RecordingId)
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("recording_photos_recording_id_fkey");
+        });
+
+        modelBuilder.Entity<RecordingPartAnalysis>(entity =>
+        {
+            entity.ToTable("recording_part_analyses");
+            entity.HasKey(a => a.RecordingPartId);
+            entity.Property(a => a.RecordingPartId).HasColumnName("recording_part_id").ValueGeneratedNever();
+            entity.Property(a => a.ResultJson).HasColumnName("result").HasColumnType("jsonb");
+            entity.Property(a => a.Projected).HasColumnName("projected");
+            entity.Property(a => a.HasModelMetadata).HasColumnName("has_model_metadata");
+            entity.HasOne<RecordingPart>().WithOne().HasForeignKey<RecordingPartAnalysis>(a => a.RecordingPartId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<RecordingPart>(entity =>

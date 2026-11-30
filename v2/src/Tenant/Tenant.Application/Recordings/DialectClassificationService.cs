@@ -1,8 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Platform.Shared.Kernel.Services;
 using Tenant.Domain.Entities;
-using Tenant.Domain.Enums;
-using Tenant.Domain.Persistence;
 using Tenant.Domain.Persistence.Repositories;
 using Tenant.Domain.Services;
 
@@ -12,12 +10,8 @@ namespace Tenant.Application.Recordings;
 // RecordingsRepository.ProcessPredictionAsync in the old backend.
 public class DialectClassificationService(
     IRecordingPartsRepository recordingParts,
-    IFilteredRecordingPartsRepository filteredParts,
-    IDetectedDialectsRepository detectedDialects,
-    IDialectsRepository dialects,
     IFileStorage fileStorage,
     IDialectClassifier classifier,
-    IUnitOfWork unitOfWork,
     ILogger<DialectClassificationService> logger)
 {
     public async Task ClassifyPartAsync(int recordingPartId, CancellationToken cancellationToken = default)
@@ -29,54 +23,19 @@ public class DialectClassificationService(
             return;
         }
 
-        var partStartDate = part.StartDate.Value;
+        if ((await recordingParts.GetAnalysisAsync(part.Id, cancellationToken))?.Projected == true)
+            return;
 
-        var audio = await fileStorage.ReadAsync(part.FilePath, cancellationToken);
+        var path = await RecordingPartAudio.ResolveAsync(part, fileStorage);
+        var audio = path is null ? null : await fileStorage.ReadAsync(path, cancellationToken);
         if (audio is null)
         {
             logger.LogWarning("Skipping classification for part {PartId}: audio file not found at {FilePath}", recordingPartId, part.FilePath);
             return;
         }
 
-        var predictions = await classifier.ClassifyAsync(audio, part.FilePath, cancellationToken);
-        if (predictions is null || predictions.Length == 0)
-        {
-            logger.LogInformation("Classification for part {PartId} produced no predictions", recordingPartId);
-            return;
-        }
-
-        logger.LogInformation("Classification for part {PartId} produced {PredictionCount} prediction(s)", recordingPartId, predictions.Length);
-
-        foreach (var prediction in predictions)
-        {
-            var startDate = partStartDate + TimeSpan.FromSeconds(prediction.StartSeconds);
-            var endDate = partStartDate + TimeSpan.FromSeconds(prediction.EndSeconds);
-
-            var filteredPart = new FilteredRecordingPart
-            {
-                RecordingId = part.RecordingId.Value,
-                StartDate = startDate,
-                EndDate = endDate,
-                State = (short)FilteredRecordingPartState.DetectedByAi,
-                RepresentantFlag = prediction.IsRepresentant,
-            };
-
-            filteredParts.Add(filteredPart);
-            await unitOfWork.SaveChangesAsync(cancellationToken); // need the generated Id
-
-            if (prediction.DialectCode is not null)
-            {
-                var dialect = await dialects.GetByCodeAsync(prediction.DialectCode, cancellationToken);
-                if (dialect is not null)
-                {
-                    detectedDialects.Add(new DetectedDialect
-                    {
-                        FilteredRecordingPartId = filteredPart.Id,
-                        PredictedDialectId = dialect.Id,
-                    });
-                    await unitOfWork.SaveChangesAsync(cancellationToken);
-                }
-            }
-        }
+        var result = await classifier.ClassifyAsync(audio, part.FilePath, cancellationToken);
+        await recordingParts.SaveClassificationAsync(part, result, cancellationToken);
+        logger.LogInformation("Classified part {PartId} with {Count} segments", part.Id, result.Segments.Length);
     }
 }

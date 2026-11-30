@@ -1,65 +1,32 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Microsoft.Extensions.Logging;
+using Tenant.Domain.Configuration;
 using Tenant.Domain.Services;
 
 namespace Tenant.Infrastructure.Ai;
 
-public class AiModelDialectClassifier(HttpClient httpClient, ILogger<AiModelDialectClassifier> logger) : IDialectClassifier
+public class AiModelDialectClassifier(HttpClient httpClient, IClassificationSettings settings) : IDialectClassifier
 {
-    // Wire format of the external classification service's response — kept private to
-    // Infrastructure; Domain only ever sees the mapped DialectPrediction[].
-    private class PredictionResultDto
+    public async Task<ClassificationResult> ClassifyAsync(byte[] normalizedAudio, string fileName, CancellationToken cancellationToken = default)
     {
-        public SegmentDto[] Segments { get; set; } = [];
-    }
-
-    private class SegmentDto
-    {
-        public double[] Interval { get; set; } = [];
-
-        public string? Label { get; set; }
-
-        [JsonPropertyName("isRepresentant")]
-        public bool IsRepresentant { get; set; }
-    }
-
-    public async Task<DialectPrediction[]?> ClassifyAsync(byte[] normalizedAudio, string fileName, CancellationToken cancellationToken = default)
-    {
-        httpClient.Timeout = TimeSpan.FromHours(1);
-
         using var form = new MultipartFormDataContent();
-        using var fileContent = new ByteArrayContent(normalizedAudio);
-        fileContent.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
-        form.Add(fileContent, "file", fileName);
-
-        try
-        {
-            var response = await httpClient.PostAsync("classify", form, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                logger.LogError("Failed to request classification: {StatusCode}", response.StatusCode);
-                return null;
-            }
-
-            var result = await response.Content.ReadFromJsonAsync<PredictionResultDto>(
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true },
-                cancellationToken);
-
-            if (result?.Segments is null)
-                return null;
-
-            return result.Segments
-                .Where(s => s.Interval.Length >= 2)
-                .Select(s => new DialectPrediction(s.Interval[0], s.Interval[1], s.Label, s.IsRepresentant))
-                .ToArray();
-        }
-        catch (Exception e)
-        {
-            logger.LogError(e, "Failed to request classification");
-            return null;
-        }
+        using var audio = new ByteArrayContent(normalizedAudio);
+        audio.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
+        form.Add(audio, "file", Path.GetFileName(fileName));
+        using var response = await httpClient.PostAsync(settings.IncludeTags ? "classify?tags=true" : "classify", form, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<ClassificationResult>(cancellationToken)
+            ?? throw new InvalidDataException("Missing classifier response.");
+        if (result.Segments is null || result.Duration is double duration && (!double.IsFinite(duration) || duration < 0) ||
+            result.Segments.Any(s => s?.Interval is not [var start, var end] || start < 0 || end <= start ||
+                !double.IsFinite(start) || !double.IsFinite(end) || end > result.Duration + 0.0001))
+            throw new InvalidDataException("Invalid classifier segment or duration.");
+        if (result.Model is not null && (result.Duration is null || result.RepresentantId is null or < -1 ||
+            result.RepresentantId >= result.Segments.Length || result.Segments.Any(s =>
+                s.Confidence is not double confidence || !IsProbability(confidence) || s.FullPredictions is null || s.FullPredictions.Values.Any(p => !IsProbability(p)))))
+            throw new InvalidDataException("Invalid ONNX representative or probability.");
+        return result;
     }
+
+    private static bool IsProbability(double value) => double.IsFinite(value) && value is >= 0 and <= 1;
 }
