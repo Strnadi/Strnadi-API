@@ -149,7 +149,7 @@ builder.Services.AddSingleton<ConsoleFormatter, CompactConsoleFormatter>();
 builder.Logging.AddConsole(options => options.FormatterName = "compact");
 
 var app = builder.Build();
-app.UseForwardedHeaders();
+app.UseTrustedReverseProxy();
 
 app.MapDefaultEndpoints();
 app.UseHttpsRedirection();
