@@ -23,6 +23,23 @@ public class ReviewedDialectComparisonTests
     }
 
     [Fact]
+    public void WithholdsSyllablesForUnsupportedOrContradictoryClassificationsAndAmbiguousSource()
+    {
+        var review = Review(1, "BC", 0, 3);
+        var notDialect = Assert.Single(ReviewedDialectComparison.Compare(Start, Result, [review with { IsDialect = false }]));
+        Assert.Equal("non-dialect", notDialect.Status);
+        Assert.Empty(notDialect.Syllables);
+        var inconsistent = Result with { Segments = [Result.Segments[0] with { LabelFromElements = "BE", ElementsAgree = false }] };
+        var uncertain = Assert.Single(ReviewedDialectComparison.Compare(Start, inconsistent, [review]));
+        Assert.Equal("element-label-conflict", uncertain.Status);
+        Assert.Empty(uncertain.Syllables);
+        var shared = Assert.Single(ReviewedDialectComparison.Compare(Start, Result, [review],
+            [new(Start.AddSeconds(1), Start.AddSeconds(2))]));
+        Assert.Equal("ambiguous-overlap", shared.Status);
+        Assert.Equal("C", Assert.Single(shared.Syllables).Name);
+    }
+
+    [Fact]
     public void SeparatesAgreementMissingDetectionShortOverlapAndUntimedReview()
     {
         var rows = ReviewedDialectComparison.Compare(Start, Result,

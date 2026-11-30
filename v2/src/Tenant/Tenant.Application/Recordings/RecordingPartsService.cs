@@ -48,8 +48,11 @@ public class RecordingPartsService(
         if (result?.Duration is not double duration || part.StartDate is not DateTime start || part.RecordingId is not int recordingId)
             return result;
 
-        var reviews = await recordingParts.GetConfirmedIntervalsAsync(recordingId, start, start.AddSeconds(duration), cancellationToken);
-        return result with { AdminReviews = ReviewedDialectComparison.Compare(start, result, reviews) };
+        var end = start.AddSeconds(duration);
+        var reviews = await recordingParts.GetConfirmedIntervalsAsync(recordingId, start, end, cancellationToken);
+        var otherParts = reviews.Length == 0 ? [] :
+            await recordingParts.GetOverlappingPartWindowsAsync(recordingId, partId, start, end, cancellationToken);
+        return result with { AdminReviews = ReviewedDialectComparison.Compare(start, result, reviews, otherParts) };
     }
 
     private async Task<RecordingPart> GetVisiblePartAsync(int partId, CancellationToken cancellationToken)

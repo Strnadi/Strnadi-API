@@ -28,7 +28,14 @@ public class RecordingPartsRepository(TenantDbContext db) : IRecordingPartsRepos
                 && f.StartDate < end && (f.EndDate > start || f.StartDate == f.EndDate && f.StartDate >= start))
             .OrderBy(f => f.StartDate).ThenBy(f => f.Id)
             .Select(f => new Tenant.Domain.Services.ConfirmedInterval(f.Id, f.StartDate, f.EndDate,
-                f.DetectedDialect!.ConfirmedDialect!.DialectCode)).ToArrayAsync(cancellationToken);
+                f.DetectedDialect!.ConfirmedDialect!.DialectCode, f.DetectedDialect.ConfirmedDialect.IsDialect)).ToArrayAsync(cancellationToken);
+
+    public Task<Tenant.Domain.Services.PartTimeWindow[]> GetOverlappingPartWindowsAsync(int recordingId, int partId,
+        DateTime start, DateTime end, CancellationToken cancellationToken) =>
+        db.RecordingParts.AsNoTracking().Where(p => p.RecordingId == recordingId && p.Id != partId &&
+            p.StartDate < end && p.EndDate > start && p.EndDate > p.StartDate)
+            .Select(p => new Tenant.Domain.Services.PartTimeWindow(p.StartDate!.Value, p.EndDate!.Value))
+            .ToArrayAsync(cancellationToken);
 
     public async Task SaveClassificationAsync(RecordingPart part, Tenant.Domain.Services.ClassificationResult result, CancellationToken cancellationToken)
     {

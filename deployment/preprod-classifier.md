@@ -72,7 +72,8 @@ fallback, followed by plain and original WAVs. The same resolver serves spectrog
 The part analysis endpoint also returns `adminReviews` for current confirmed intervals.
 A model song qualifies for comparison when at least half its duration overlaps the human
 interval. A matching dialect contributes only syllables wholly inside both intervals.
-A second human label overlapping a syllable makes that syllable ambiguous. Each result
+A competing human label or a second audio part overlapping a syllable makes its attribution ambiguous.
+Non-dialect categories and a contradictory dialect inferred from the elements do not contribute syllables. Each result
 identifies the filtered part and model segment. Conflicts, insufficient overlap, absent
 detections and zero-duration annotations can be reviewed separately. Raw ONNX output
 is preserved alongside this view. The maintenance command only updates machine analysis
