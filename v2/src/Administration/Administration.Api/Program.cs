@@ -180,7 +180,7 @@ builder.Services.AddSingleton<ConsoleFormatter, CompactConsoleFormatter>();
 builder.Logging.AddConsole(options => options.FormatterName = "compact");
 
 var app = builder.Build();
-app.UseForwardedHeaders();
+app.UseTrustedReverseProxy();
 
 // Browser navigations (Accept: text/html) get redirected to a friendly Pages/Error.cshtml instead
 // of the JSON ProblemDetails that DomainExceptionHandler writes for API clients - JSON callers

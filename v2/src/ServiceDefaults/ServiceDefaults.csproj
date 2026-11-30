@@ -8,6 +8,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="ServiceDefaults.Tests"/>
         <FrameworkReference Include="Microsoft.AspNetCore.App"/>
 
         <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="10.8.0"/>
