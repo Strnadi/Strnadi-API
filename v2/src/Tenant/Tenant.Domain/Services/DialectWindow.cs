@@ -2,25 +2,15 @@ using Tenant.Domain.Entities;
 
 namespace Tenant.Domain.Services;
 
-public readonly record struct DialectWindow(double Start, double End)
+public readonly record struct DialectWindow(TimeSpan Start, TimeSpan End)
 {
-    public static DialectWindow[] FromDetections(ClassificationResult result, IEnumerable<Dialect> catalog)
+    public static DialectWindow? FromFilteredPart(FilteredRecordingPart filtered, RecordingPart source)
     {
-        var codes = catalog.Where(d => d.IsDialect).Select(d => d.DialectCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var windows = new List<DialectWindow>();
-        foreach (var segment in result.Segments.Where(s => s?.Label != null && codes.Contains(s.Label) &&
-                     s.Interval is [_, _]).OrderBy(s => s.Interval[0]))
-        {
-            var start = segment.Interval[0];
-            var end = segment.Interval[1];
-            if (!double.IsFinite(start) || !double.IsFinite(end) || start < 0 || end <= start ||
-                result.Duration is double duration && end > duration + 0.0001)
-                continue;
-            if (windows.Count > 0 && start <= windows[^1].End)
-                windows[^1] = windows[^1] with { End = Math.Max(end, windows[^1].End) };
-            else
-                windows.Add(new(start, end));
-        }
-        return windows.ToArray();
+        if (source.RecordingId != filtered.RecordingId || source.StartDate is not DateTime start ||
+            source.EndDate is not DateTime end || filtered.StartDate < start || filtered.EndDate > end ||
+            filtered.EndDate <= filtered.StartDate)
+            return null;
+
+        return new(filtered.StartDate - start, filtered.EndDate - start);
     }
 }

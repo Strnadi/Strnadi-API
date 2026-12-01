@@ -5,21 +5,28 @@ namespace Tenant.Application.Tests;
 
 public class DialectWindowTests
 {
-    [Fact]
-    public void ExposesOnlyKnownDialectIntervalsAndPreservesGaps()
-    {
-        Dialect[] catalog = [new() { DialectCode = "BC" }, new() { DialectCode = "BE" },
-            new() { DialectCode = "Unfinished", IsDialect = false }];
-        ClassificationSegment Segment(string? label, params double[] interval) =>
-            new(interval, label, null, null, null, null, null, null, null, null, null, null, null);
-        var result = new ClassificationResult([
-            Segment("bc", 5, 6), Segment("Unfinished", 0, 7), Segment("BE", 1, 2),
-            Segment("BC", 1.5, 3), Segment("BC", 3, 4), Segment("unlisted", 4, 5),
-            Segment(null, 0, 7), Segment("BC", 0), Segment("BC", -1, 2), Segment("BC", 6, 8),
-            Segment("BC", double.NaN, 1)
-        ], null, 7, null, null, null, null);
+    private static readonly DateTime Start = new(2025, 4, 17, 15, 31, 5, 979, DateTimeKind.Utc);
+    private static readonly RecordingPart Source = new() { RecordingId = 104, StartDate = Start, EndDate = Start.AddSeconds(57) };
 
-        Assert.Equal([new DialectWindow(1, 4), new DialectWindow(5, 6)], DialectWindow.FromDetections(result, catalog));
-        Assert.Empty(DialectWindow.FromDetections(result, []));
+    [Theory]
+    [InlineData(0, 57)]
+    [InlineData(7, 11)]
+    [InlineData(12.125, 12.625)]
+    public void UsesOnlyTheRequestedFilteredInterval(double start, double end)
+    {
+        var filtered = new FilteredRecordingPart { RecordingId = 104, StartDate = Start.AddSeconds(start), EndDate = Start.AddSeconds(end) };
+        Assert.Equal(new DialectWindow(TimeSpan.FromSeconds(start), TimeSpan.FromSeconds(end)), DialectWindow.FromFilteredPart(filtered, Source));
+    }
+
+    [Theory]
+    [InlineData(105, 7, 11)]
+    [InlineData(104, -1, 2)]
+    [InlineData(104, 55, 60)]
+    [InlineData(104, 8, 8)]
+    [InlineData(104, 9, 8)]
+    public void RejectsUnattributableIntervals(int recordingId, int start, int end)
+    {
+        var filtered = new FilteredRecordingPart { RecordingId = recordingId, StartDate = Start.AddSeconds(start), EndDate = Start.AddSeconds(end) };
+        Assert.Null(DialectWindow.FromFilteredPart(filtered, Source));
     }
 }

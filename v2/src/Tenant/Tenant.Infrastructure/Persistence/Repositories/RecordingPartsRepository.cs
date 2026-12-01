@@ -37,6 +37,13 @@ public class RecordingPartsRepository(TenantDbContext db) : IRecordingPartsRepos
             .Select(p => new Tenant.Domain.Services.PartTimeWindow(p.StartDate!.Value, p.EndDate!.Value))
             .ToArrayAsync(cancellationToken);
 
+    // Filtered rows identify the recording and absolute interval, but have no source part FK.
+    public Task<RecordingPart[]> GetOverlappingPartsAsync(int recordingId, DateTime start, DateTime end,
+        CancellationToken cancellationToken) =>
+        db.RecordingParts.AsNoTracking().Where(p => p.RecordingId == recordingId && p.Recording!.Deleted != true &&
+            p.StartDate < end && p.EndDate > start && p.EndDate > p.StartDate)
+            .Take(2).ToArrayAsync(cancellationToken);
+
     public async Task SaveClassificationAsync(RecordingPart part, Tenant.Domain.Services.ClassificationResult result, CancellationToken cancellationToken)
     {
         await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);

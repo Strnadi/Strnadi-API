@@ -16,5 +16,7 @@ public interface IRecordingPartsRepository
 
     Task<Tenant.Domain.Services.PartTimeWindow[]> GetOverlappingPartWindowsAsync(int recordingId, int partId, DateTime start,
         DateTime end, CancellationToken cancellationToken);
+    Task<RecordingPart[]> GetOverlappingPartsAsync(int recordingId, DateTime start, DateTime end,
+        CancellationToken cancellationToken);
     void Add(RecordingPart recordingPart);
 }

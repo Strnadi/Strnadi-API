@@ -10,6 +10,7 @@ namespace Tenant.Application.Recordings;
 
 public class RecordingPartsService(
     IRecordingPartsRepository recordingParts,
+    IFilteredRecordingPartsRepository filteredParts,
     IDialectsRepository dialects,
     IFileStorage fileStorage,
     IAudioNormalizer audioNormalizer,
@@ -25,22 +26,32 @@ public class RecordingPartsService(
         return await ReadAudioAsync(part, cancellationToken);
     }
 
-    public async Task<byte[]> GetSpectrogramAsync(int partId, bool canReview, CancellationToken cancellationToken)
+    public async Task<byte[]> GetSpectrogramAsync(int partId, CancellationToken cancellationToken)
     {
         var part = await GetVisiblePartAsync(partId, cancellationToken);
-        DialectWindow[]? windows = null;
-        if (!canReview)
-        {
-            var result = (await recordingParts.GetAnalysisAsync(partId, cancellationToken))?.ReadResult();
-            if (result?.Segments is not { Length: > 0 })
-                throw new NotFoundException("Spectrogram", partId);
-            var catalog = await dialects.GetAllAsync(cancellationToken);
-            windows = DialectWindow.FromDetections(result, catalog);
-            if (windows.Length == 0)
-                throw new NotFoundException("Spectrogram", partId);
-        }
         var audio = await ReadAudioAsync(part, cancellationToken);
-        return await spectrogramRenderer.RenderPngAsync(audio, windows, cancellationToken);
+        return await spectrogramRenderer.RenderPngAsync(audio, null, cancellationToken)
+            ?? throw new NotFoundException("Spectrogram", partId);
+    }
+
+    public async Task<byte[]> GetFilteredSpectrogramAsync(int fpId, CancellationToken cancellationToken)
+    {
+        var part = await filteredParts.GetByIdAsync(fpId, cancellationToken);
+        if (part?.Recording is null || part.Recording.Deleted == true || part.EndDate <= part.StartDate)
+            throw new NotFoundException("Filtered spectrogram", fpId);
+
+        var detection = part.DetectedDialect;
+        var dialectId = detection?.ConfirmedDialectId ?? detection?.PredictedDialectId;
+        if (dialectId is null || !(await dialects.GetAllAsync(cancellationToken)).Any(d => d.Id == dialectId && d.IsDialect))
+            throw new NotFoundException("Filtered spectrogram", fpId);
+
+        var sources = await recordingParts.GetOverlappingPartsAsync(part.RecordingId, part.StartDate, part.EndDate, cancellationToken);
+        if (sources is not [var source] || DialectWindow.FromFilteredPart(part, source) is not { } window)
+            throw new NotFoundException("Filtered spectrogram", fpId);
+
+        var audio = await ReadAudioAsync(source, cancellationToken);
+        return await spectrogramRenderer.RenderPngAsync(audio, window, cancellationToken)
+            ?? throw new NotFoundException("Filtered spectrogram", fpId);
     }
 
     private async Task<byte[]> ReadAudioAsync(RecordingPart part, CancellationToken cancellationToken)

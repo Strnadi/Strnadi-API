@@ -29,6 +29,19 @@ public class FilteredRecordingsController(FilteredRecordingPartsService filtered
         return Ok(await filteredRecordingPartsService.GetByIdAsync(fpId, cancellationToken));
     }
 
+    /// <summary>Public spectrogram cropped to this filtered part's dialect interval.</summary>
+    [AllowAnonymous]
+    [HttpGet("{fpId:int}/spectrogram")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "image/png")]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetSpectrogramAsync([FromRoute] int fpId,
+        [FromServices] RecordingPartsService recordingParts, CancellationToken cancellationToken)
+    {
+        var png = await recordingParts.GetFilteredSpectrogramAsync(fpId, cancellationToken);
+        return File(png, "image/png");
+    }
+
     /// <summary>Submits a filtered recording part for review.</summary>
     [Authorize]
     [HttpPost]

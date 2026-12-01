@@ -13,19 +13,20 @@ probabilities use the range 0–1. Missing optional outputs are null. A successf
 an empty segment array. HTTP 204 means a detailed response has yet to be stored, including historical
 parts for which only filtered intervals or human decisions exist.
 
-## Part spectrogram
+## Spectrograms
 
-Clients can discover `recording-part-spectrogram` in the capabilities manifest and request
-`GET /v1/recordings/part/{partId}/spectrogram` anonymously.
-The PNG retains the original timeline (1800 × 360 pixels) and a linear vertical scale from 0 to 12 kHz.
-Public requests show only samples inside model segments whose predicted label is marked as a dialect
-in the Tenant catalog. Other times are silent, so clients can overlay the original segment offsets.
-Missing analysis or an analysis with no qualifying intervals returns 404 for public requests.
+- `GET /v1/recordings/filtered/{fpId}/spectrogram` is public. Pass the filtered part's ID.
+  The PNG spans its start and end times. The confirmed dialect takes precedence over the predicted
+  dialect. The effective label must be marked as a dialect in the catalog. A user guess alone,
+  an empty interval or an interval without a unique source audio part returns 404.
+  The capability is `filtered-recording-part-spectrogram`.
+- `GET /v1/recordings/part/{partId}/spectrogram` returns the full original part. It requires a bearer
+  token with the recording review permission and also works for parts awaiting analysis.
+  Anonymous requests receive 401. Authenticated users without the permission receive 403.
+  The capability is `recording-part-spectrogram`.
 
-Send a bearer token with the recording review permission on the same request to obtain the original
-full spectrogram, including for parts awaiting analysis. Missing parts, deleted recordings and
-unavailable audio return 404 for both views. The API renders the PNG on demand and sends
-`Cache-Control: no-store` for both views.
+Both endpoints render a 1800 × 360 PNG on demand with a linear frequency scale from 0 to 12 kHz.
+Missing parts, deleted recordings and unavailable source audio return 404.
 
 ## Preprod rollout
 

@@ -1,9 +1,8 @@
 using Asp.Versioning;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using OpenIddict.Validation.AspNetCore;
+using Platform.Shared.Infrastructure.Authorization;
 using Platform.Shared.Kernel.Authorization;
 using Tenant.Api.Extensions;
 using Tenant.Application.Recordings;
@@ -47,23 +46,18 @@ public class RecordingPartsController(RecordingPartsService recordingPartsServic
         return File(bytes, "audio/wav", enableRangeProcessing: true);
     }
 
-    /// <summary>PNG on the original timeline. Public requests show only detected dialect intervals.
-    /// Send a bearer token with recording review permission for the full spectrogram.
-    /// Without that permission, a part with no detected dialect returns 404.</summary>
-    [AllowAnonymous]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None, VaryByHeader = "Authorization")]
+    /// <summary>Full spectrogram of the original audio part. Requires recording review permission.</summary>
+    [Authorize]
+    [RequirePermission(Permissions.ReviewFilteredRecordings)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [HttpGet("part/{partId:int}/spectrogram")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "image/png")]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetSpectrogramAsync([FromRoute] int partId, CancellationToken cancellationToken)
     {
-        // Anonymous actions do not run the default authorization policy that selects the validation scheme.
-        var authentication = Request.Headers.ContainsKey("Authorization")
-            ? await HttpContext.AuthenticateAsync(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme)
-            : null;
-        var canReview = authentication?.Succeeded == true &&
-            authentication.Principal.HasClaim("permission", Permissions.ReviewFilteredRecordings);
-        var png = await recordingPartsService.GetSpectrogramAsync(partId, canReview, cancellationToken);
+        var png = await recordingPartsService.GetSpectrogramAsync(partId, cancellationToken);
         return File(png, "image/png");
     }
 
