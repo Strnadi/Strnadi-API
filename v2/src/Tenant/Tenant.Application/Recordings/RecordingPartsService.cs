@@ -10,6 +10,7 @@ namespace Tenant.Application.Recordings;
 
 public class RecordingPartsService(
     IRecordingPartsRepository recordingParts,
+    IDialectsRepository dialects,
     IFileStorage fileStorage,
     IAudioNormalizer audioNormalizer,
     ISpectrogramRenderer spectrogramRenderer,
@@ -24,12 +25,22 @@ public class RecordingPartsService(
         return await ReadAudioAsync(part, cancellationToken);
     }
 
-    public async Task<byte[]> GetSpectrogramAsync(int partId, CancellationToken cancellationToken)
+    public async Task<byte[]> GetSpectrogramAsync(int partId, bool canReview, CancellationToken cancellationToken)
     {
         var part = await GetVisiblePartAsync(partId, cancellationToken);
-
+        DialectWindow[]? windows = null;
+        if (!canReview)
+        {
+            var result = (await recordingParts.GetAnalysisAsync(partId, cancellationToken))?.ReadResult();
+            if (result?.Segments is not { Length: > 0 })
+                throw new NotFoundException("Spectrogram", partId);
+            var catalog = await dialects.GetAllAsync(cancellationToken);
+            windows = DialectWindow.FromDetections(result, catalog);
+            if (windows.Length == 0)
+                throw new NotFoundException("Spectrogram", partId);
+        }
         var audio = await ReadAudioAsync(part, cancellationToken);
-        return await spectrogramRenderer.RenderPngAsync(audio, cancellationToken);
+        return await spectrogramRenderer.RenderPngAsync(audio, windows, cancellationToken);
     }
 
     private async Task<byte[]> ReadAudioAsync(RecordingPart part, CancellationToken cancellationToken)

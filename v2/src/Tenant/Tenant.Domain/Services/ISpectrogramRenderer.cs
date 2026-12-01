@@ -2,5 +2,5 @@ namespace Tenant.Domain.Services;
 
 public interface ISpectrogramRenderer
 {
-    Task<byte[]> RenderPngAsync(byte[] audio, CancellationToken cancellationToken);
+    Task<byte[]> RenderPngAsync(byte[] audio, DialectWindow[]? windows, CancellationToken cancellationToken);
 }

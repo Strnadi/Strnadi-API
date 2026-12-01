@@ -45,15 +45,17 @@ public class RecordingPartsController(RecordingPartsService recordingPartsServic
         return File(bytes, "audio/wav", enableRangeProcessing: true);
     }
 
-    /// <summary>PNG spectrogram of the entire part. Time increases to the right and frequency
-    /// increases from 0 to 12 kHz upwards. Publicly accessible without a token.</summary>
+    /// <summary>PNG on the original timeline. Public requests show only detected dialect intervals.
+    /// Users with recording review permission receive the full spectrogram.</summary>
     [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None, VaryByHeader = "Authorization")]
     [HttpGet("part/{partId:int}/spectrogram")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "image/png")]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetSpectrogramAsync([FromRoute] int partId, CancellationToken cancellationToken)
     {
-        var png = await recordingPartsService.GetSpectrogramAsync(partId, cancellationToken);
+        var canReview = User.Identity?.IsAuthenticated == true && this.HasPermission(Permissions.ReviewFilteredRecordings);
+        var png = await recordingPartsService.GetSpectrogramAsync(partId, canReview, cancellationToken);
         return File(png, "image/png");
     }
 
