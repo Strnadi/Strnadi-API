@@ -8,10 +8,13 @@ public class ArticleCategoriesRepository(TenantDbContext db) : IArticleCategorie
 {
     public Task<ArticleCategory[]> GetAllAsync(bool includeArticles, CancellationToken cancellationToken = default)
     {
-        IQueryable<ArticleCategory> query = db.ArticleCategories;
+        IQueryable<ArticleCategory> query = db.ArticleCategories.Include(c => c.ArticleCategoryTranslations);
 
         if (includeArticles)
-            query = query.Include(c => c.ArticleCategoryAssignments).ThenInclude(a => a.Article);
+            query = query.AsSplitQuery()
+                .Include(c => c.ArticleCategoryAssignments)
+                .ThenInclude(a => a.Article)
+                .ThenInclude(a => a.ArticleTranslations);
 
         return query.ToArrayAsync(cancellationToken);
     }

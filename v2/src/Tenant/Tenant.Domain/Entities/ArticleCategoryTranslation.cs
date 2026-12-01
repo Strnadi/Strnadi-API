@@ -12,5 +12,6 @@ public partial class ArticleCategoryTranslation
 
     public string DescriptionValue { get; set; } = null!;
 
+    [System.Text.Json.Serialization.JsonIgnore]
     public virtual ArticleCategory ArticleCategory { get; set; } = null!;
 }

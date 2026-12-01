@@ -7,13 +7,13 @@ namespace Tenant.Infrastructure.Persistence.Repositories;
 public class ArticlesRepository(TenantDbContext db) : IArticlesRepository
 {
     public Task<Article[]> GetAllAsync(CancellationToken cancellationToken = default) =>
-        db.Articles.ToArrayAsync(cancellationToken);
+        db.Articles.Include(a => a.ArticleTranslations).ToArrayAsync(cancellationToken);
 
     public Task<Article?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
         db.Articles.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
 
     public Task<Article[]> GetByCategoryNameAsync(string categoryName, CancellationToken cancellationToken = default) =>
-        db.Articles
+        db.Articles.Include(a => a.ArticleTranslations)
             .Where(a => a.ArticleCategoryAssignments.Any(x => x.Category.Name == categoryName))
             .ToArrayAsync(cancellationToken);
 

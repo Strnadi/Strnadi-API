@@ -19,9 +19,11 @@ public class ArticleCategoriesService(IArticleCategoriesRepository categories, I
             includeArticles
                 ? c.ArticleCategoryAssignments
                     .OrderBy(a => a.Order)
-                    .Select(a => new ArticleSummaryResponse(a.Article.Id, a.Article.Name, a.Article.Description))
+                    .Select(a => new ArticleSummaryResponse(a.Article.Id, a.Article.Name, a.Article.Description,
+                        a.Article.ArticleTranslations.ToArray()))
                     .ToArray()
-                : null)).ToArray();
+                : null,
+            c.ArticleCategoryTranslations.ToArray())).ToArray();
     }
 
     public async Task<int> CreateAsync(ArticleCategoryUploadRequest request, CancellationToken cancellationToken = default)
